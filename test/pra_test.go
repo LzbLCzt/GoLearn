@@ -192,6 +192,21 @@ func TestPrac8(t *testing.T) {
 	fmt.Println(float64(5) / float64(10))
 }
 
+type P struct {
+	Name string
+	Age  int
+}
+
+func TestPrac9(t *testing.T) {
+	i := f()
+	res, _ := i.(*P)
+	fmt.Printf("res: %v\n", res)
+}
+
+func f() interface{} {
+	return nil
+}
+
 // CallStat 调用统计
 type CallStat struct {
 	CallCount int

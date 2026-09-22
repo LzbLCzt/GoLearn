@@ -59,7 +59,7 @@ func main() {
 		Criteria: &schedule.LoadBalanceCriteria{
 			//ReplicaCount: 1,
 			SessionId:  "1234567890",
-			SessionTtl: 60,
+			SessionTtl: 120,
 		},
 	}
 

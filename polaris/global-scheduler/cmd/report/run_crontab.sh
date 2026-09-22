@@ -48,9 +48,9 @@ run_once() {
         "${BIN}" \
             -namespace=Test \
             -service=lzb_llm_test \
-            -instance="host=1.1.1.1,port=8080,kv_cache_usage_perc=0.3,num_requests_running=50,num_requests_waiting=100" \
-            -instance="host=1.1.1.2,port=8080,kv_cache_usage_perc=0.7,num_requests_running=100,num_requests_waiting=70" \
-            -instance="host=1.1.1.3,port=8080,kv_cache_usage_perc=0.6,num_requests_running=200,num_requests_waiting=1000" \
+            -instance="host=1.1.1.1,port=8080,kv_cache_usage_perc=0.3,num_requests_running=90,num_requests_waiting=10" \
+            -instance="host=1.1.1.2,port=8080,kv_cache_usage_perc=0.7,num_requests_running=60,num_requests_waiting=110" \
+            -instance="host=1.1.1.3,port=8080,kv_cache_usage_perc=0.6,num_requests_running=10,num_requests_waiting=230" \
             2>&1
         echo "===== $(date '+%Y-%m-%d %H:%M:%S') 上报结束 ====="
     } | tee -a "${LOG_FILE}" &
