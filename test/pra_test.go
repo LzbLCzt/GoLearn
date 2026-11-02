@@ -198,9 +198,14 @@ type P struct {
 }
 
 func TestPrac9(t *testing.T) {
-	i := f()
-	res, _ := i.(*P)
-	fmt.Printf("res: %v\n", res)
+	start := time.Now()
+	ctx, cancel1 := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel1()
+	newCtx, cancel2 := context.WithTimeout(ctx, 1000*time.Second) // 故意设 20s
+	defer cancel2()
+
+	<-newCtx.Done()
+	fmt.Printf("newCtx done after: %v, err: %v\n", time.Since(start), newCtx.Err())
 }
 
 func f() interface{} {

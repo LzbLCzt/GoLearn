@@ -3,6 +3,7 @@ package ctx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func TestContext2(t *testing.T) {
 
 func TestContext3(t *testing.T) {
 	c := context.Background()
-	wait, egCtx := errgroup.WithContext(c)	// egCtx.Done 什么时候会有返回值（不再阻塞）：1 任意goroutine返回err 2 wait.Wait() 返回（所有goroutine执行完成了）
+	wait, egCtx := errgroup.WithContext(c) // egCtx.Done 什么时候会有返回值（不再阻塞）：1 任意goroutine返回err 2 wait.Wait() 返回（所有goroutine执行完成了）
 	egCtx = context.WithValue(egCtx, 0, "label 0")
 	egCtx = context.WithValue(egCtx, 1, "label 1")
 	egCtx = context.WithValue(egCtx, 2, "label 2")
@@ -52,13 +53,13 @@ func TestContext3(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tmp := i
 		wait.Go(func() error {
-				if tmp == 1 {
-					return errors.New("error")
-				}
-				for {
-					t.Logf("i: %v, ctx value: %v", tmp, egCtx.Value(tmp))
-					time.Sleep(time.Second * 5)
-				}
+			if tmp == 1 {
+				return errors.New("error")
+			}
+			for {
+				t.Logf("i: %v, ctx value: %v", tmp, egCtx.Value(tmp))
+				time.Sleep(time.Second * 5)
+			}
 		})
 	}
 
@@ -70,4 +71,24 @@ func TestContext3(t *testing.T) {
 	t.Logf("wait done")
 }
 
+// context的超时功能
+func doWork(ctx context.Context) error {
+	select {
+	case <-time.After(2 * time.Second): // 模拟业务耗时2s
+		fmt.Println("业务执行完成")
+		return nil
+	case <-ctx.Done(): // ctx超时/取消时触发
+		return ctx.Err()
+	}
+}
 
+func TestContext4(t *testing.T) {
+	// 设置1秒超时
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel() // 必须defer释放，防止goroutine泄漏
+
+	err := doWork(ctx)
+	if err != nil {
+		fmt.Printf("执行失败: %v\n", err)
+	}
+}

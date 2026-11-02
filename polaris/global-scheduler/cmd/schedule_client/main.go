@@ -19,6 +19,7 @@ func main() {
 		service     string
 		dialTimeout time.Duration
 		callTimeout time.Duration
+		sessionId   string
 	)
 	flag.StringVar(&serverAddr, "addr", "9.134.117.127:8085", "global-scheduler gRPC 服务地址")
 	//flag.StringVar(&serverAddr, "addr", "9.141.112.151:8082", "global-scheduler gRPC 服务地址")
@@ -27,6 +28,7 @@ func main() {
 	flag.StringVar(&service, "service", "", "北极星服务名（必填）")
 	flag.DurationVar(&dialTimeout, "dial-timeout", 5*time.Second, "gRPC 拨号超时")
 	flag.DurationVar(&callTimeout, "call-timeout", 3*time.Second, "Schedule 调用超时")
+	flag.StringVar(&sessionId, "session-id", "", "Session ID")
 	flag.Parse()
 
 	if namespace == "" || service == "" {
@@ -58,13 +60,14 @@ func main() {
 		//Loadbalance: schedule.LoadBalanceType_GLOBAL_WRR,
 		Criteria: &schedule.LoadBalanceCriteria{
 			//ReplicaCount: 1,
-			SessionId:  "1234567890",
-			SessionTtl: 120,
+			SessionId: sessionId,
+			//SessionTtl: 150,
 		},
 	}
 
 	// 发起调用
 	callCtx, callCancel := context.WithTimeout(context.Background(), callTimeout)
+	//callCtx = metadata.AppendToOutgoingContext(callCtx, "request-id", "1234567")
 	defer callCancel()
 
 	resp, err := client.Schedule(callCtx, req)

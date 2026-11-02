@@ -65,6 +65,8 @@ func main() {
 	// 1) GetOneInstance
 	callGetOneInstance(client, namespace, service, callTimeout)
 
+	//time.Sleep(10 * time.Second)
+
 	// 2) Discover: 拉取实例
 	//callDiscover(client, namespace, service, apiV2.ResourceType_INSTANCE, callTimeout)
 
@@ -86,7 +88,7 @@ func callGetOneInstance(client apiV2.ConsumerServiceClient, namespace, service s
 	req := &apiV2.InstanceRequest{
 		Namespace: namespace,
 		Service:   service,
-		LbType:    apiV2.InstanceRequest_LB_DEFAULT,
+		//LbType:    apiV2.InstanceRequest_LB_DEFAULT,
 	}
 	resp, err := client.GetOneInstance(ctx, req)
 	if err != nil {

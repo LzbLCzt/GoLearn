@@ -28,18 +28,33 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+// 调度响应码常量。code 包是独立 module（git.woa.com/polaris/polaris-server-api/code），
+// 为避免给本模块新增依赖，这里按 codeinfo.go 的定义本地声明，取值保持一致。
+const (
+	codeExecuteSuccess    uint32 = 200000
+	codeServiceRateLimit  uint32 = 403006
+	codeInvalidParameter  uint32 = 400103
+	codeExecuteException  uint32 = 500000
+	codeNotFoundService   uint32 = 400301
+	codeNotFoundInstance  uint32 = 400303
+	codeInstanceTooManyRq uint32 = 429001
+)
+
 // ---------- 全局统计 ----------
 
 var (
-	sentTotal   int64 // 成功收到响应的请求数
-	failedTotal int64 // 失败（含超时）的请求数
-	reusedTotal int64 // 返回 Reused=true 的请求数
+	sentTotal      int64 // 收到响应的请求数（含业务错误码响应，如限流）
+	failedTotal    int64 // 失败请求数 = 传输层错误 + 业务错误码非成功
+	schedTotal     int64 // 调度成功且返回节点的请求数（会话命中率的分母）
+	rateLimitTotal int64 // 被限流（Code=ServiceRateLimit）的请求数
+	reusedTotal    int64 // 返回 Reused=true 的请求数
 
 	latAll   = newRecorder(2_000_000) // 全程延迟采样
 	latWin   = newRecorder(200_000)   // 每秒窗口延迟采样
 	nodeDist sync.Map                 // 节点分布: "host:port" -> *int64
 	codeDist sync.Map                 // 响应码分布: uint32 -> *int64
-	errDist  sync.Map                 // 错误分布: string -> *int64
+	errDist  sync.Map                 // 传输层错误分布: string -> *int64
+	bizDist  sync.Map                 // 业务错误码分布: "名称(code) info" -> *int64
 )
 
 // ---------- 延迟采样器 ----------
@@ -268,13 +283,22 @@ func main() {
 	stopCh := make(chan struct{})
 	go printStats(stopCh)
 
-	// 限速器：QPS 模式下所有 worker 共享一个 ticker
-	var tick <-chan time.Time
-	var ticker *time.Ticker
+	// 限速器：分批发放令牌。
+	// 旧实现用「单个无缓冲 ticker + N 个 worker 争抢」，目标 QPS 越高间隔越短
+	// （5 万 QPS 时仅 20µs），Go 调度抖动会整批吞掉 tick 且不可补偿，实测达成率仅 77%。
+	// 改为每 tickInterval 发放一批令牌到带缓冲 channel，把每秒数万次争抢降为每秒
+	// 100 次，缓冲还能吸收抖动，达成率可回到 99%+。
+	var tick <-chan struct{}
+	var stopLimiter chan struct{}
 	if qps > 0 {
-		ticker = time.NewTicker(time.Second / time.Duration(qps))
-		tick = ticker.C
-		defer ticker.Stop()
+		limiter := newBatchLimiter(qps)
+		tick = limiter.tokens
+		stopLimiter = limiter.stop
+		go limiter.run()
+		defer func() {
+			close(stopLimiter)
+			limiter.close()
+		}()
 	}
 
 	start := time.Now()
@@ -351,12 +375,27 @@ func doCall(c schedule.ScheduleServiceClient, lb schedule.LoadBalanceType,
 	latWin.add(lat)
 
 	if err != nil {
+		// 传输层错误（超时、连接断开等）
 		atomic.AddInt64(&failedTotal, 1)
 		incStrMap(&errDist, errKind(err))
 		return
 	}
-	incUintMap(&codeDist, resp.GetCode())
-	if nodes := resp.GetNodes(); len(nodes) > 0 {
+
+	code := resp.GetCode()
+	incUintMap(&codeDist, code)
+
+	if code != codeExecuteSuccess {
+		// 业务错误码通过正常响应返回，err 为 nil，需单独判定
+		atomic.AddInt64(&failedTotal, 1)
+		if code == codeServiceRateLimit {
+			atomic.AddInt64(&rateLimitTotal, 1)
+		}
+		incStrMap(&bizDist, bizErrKey(code, resp.GetInfo()))
+		return
+	}
+
+	if nodes := resp.GetNodes(); len(nodes) > 0 && nodes[0] != nil {
+		atomic.AddInt64(&schedTotal, 1)
 		if nodes[0].GetReused() {
 			atomic.AddInt64(&reusedTotal, 1)
 		}
@@ -384,6 +423,40 @@ func errKind(err error) string {
 			return s[:i+7+60] + "..."
 		}
 		return s
+	}
+}
+
+// bizErrKey 把业务错误码渲染成可读名称，避免只看数字难以判断
+func bizErrKey(code uint32, info string) string {
+	name := codeName(code)
+	if info == "" {
+		return fmt.Sprintf("%s(%d)", name, code)
+	}
+	if len(info) > 80 {
+		info = info[:80] + "..."
+	}
+	return fmt.Sprintf("%s(%d) info=%s", name, code, info)
+}
+
+// codeName 常见调度响应码的名称映射，未收录的以 UNKNOWN 兜底
+func codeName(code uint32) string {
+	switch code {
+	case codeExecuteSuccess:
+		return "ExecuteSuccess"
+	case codeServiceRateLimit:
+		return "ServiceRateLimit"
+	case codeInvalidParameter:
+		return "InvalidParameter"
+	case codeExecuteException:
+		return "ExecuteException"
+	case codeNotFoundService:
+		return "NotFoundService"
+	case codeNotFoundInstance:
+		return "NotFoundInstance"
+	case codeInstanceTooManyRq:
+		return "InstanceTooManyRequests"
+	default:
+		return "UNKNOWN"
 	}
 }
 
@@ -424,7 +497,10 @@ func printHeader(addrs []string, namespace, service string, lb schedule.LoadBala
 	fmt.Printf("副本数        : %d（0=不设置）\n", replica)
 	fmt.Printf("调用超时      : %v\n", callTO)
 	fmt.Println(strings.Repeat("=", 70))
-	fmt.Println("每秒统计:  elapsed | sent/s | err/s | reused/s | avg | p99 | 累计")
+	fmt.Println("每秒统计:  elapsed | sent/s | err/s | limit/s | sched/s | reused/s | avg | p99 | 累计")
+	fmt.Println("  sent/s  = 收到响应数；err/s = 失败数（传输层错误 + 业务错误码）")
+	fmt.Println("  limit/s = 被限流数；sched/s = 调度成功数；reused/s = 会话命中数")
+	fmt.Println("  会话命中率看 reused/s 与 sched/s 的比值，不要用 sent/s 做分母")
 }
 
 // printStats 每秒打印一次窗口统计
@@ -432,7 +508,7 @@ func printStats(stopCh chan struct{}) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	start := time.Now()
-	var lastSent, lastErr, lastReused int64
+	var lastSent, lastErr, lastReused, lastLimit, lastSched int64
 	for {
 		select {
 		case <-stopCh:
@@ -441,13 +517,15 @@ func printStats(stopCh chan struct{}) {
 			sent := atomic.LoadInt64(&sentTotal)
 			errs := atomic.LoadInt64(&failedTotal)
 			reused := atomic.LoadInt64(&reusedTotal)
+			limit := atomic.LoadInt64(&rateLimitTotal)
+			sched := atomic.LoadInt64(&schedTotal)
 			samples := latWin.drain()
 			p := calcPercentiles(samples)
-			fmt.Printf("[%7v] sent/s=%-7d err/s=%-5d reused/s=%-7d avg=%-9s p99=%-9s 累计 sent=%d err=%d\n",
+			fmt.Printf("[%7v] sent/s=%-7d err/s=%-5d limit/s=%-7d sched/s=%-7d reused/s=%-7d avg=%-9s p99=%-9s 累计 sent=%d err=%d\n",
 				time.Since(start).Truncate(time.Second),
-				sent-lastSent, errs-lastErr, reused-lastReused,
-				ms(p.Avg), ms(p.P99), sent, errs)
-			lastSent, lastErr, lastReused = sent, errs, reused
+				sent-lastSent, errs-lastErr, limit-lastLimit, sched-lastSched,
+				reused-lastReused, ms(p.Avg), ms(p.P99), sent, errs)
+			lastSent, lastErr, lastReused, lastLimit, lastSched = sent, errs, reused, limit, sched
 		}
 	}
 }
@@ -456,6 +534,8 @@ func printFinalReport(elapsed time.Duration, qps, concurrency int) {
 	sent := atomic.LoadInt64(&sentTotal)
 	failed := atomic.LoadInt64(&failedTotal)
 	reused := atomic.LoadInt64(&reusedTotal)
+	sched := atomic.LoadInt64(&schedTotal)
+	limit := atomic.LoadInt64(&rateLimitTotal)
 	ok := sent - failed
 	p := calcPercentiles(latAll.drain())
 
@@ -472,8 +552,20 @@ func printFinalReport(elapsed time.Duration, qps, concurrency int) {
 	if sent > 0 {
 		fmt.Printf("成功率        : %.2f%%\n", float64(ok)/float64(sent)*100)
 		fmt.Printf("实际 QPS      : %.1f\n", float64(sent)/elapsed.Seconds())
-		fmt.Printf("会话命中率    : %.2f%% （Reused=true %d / 成功 %d）\n",
-			float64(reused)/float64(ok)*100, reused, ok)
+		if limit > 0 {
+			fmt.Printf("被限流        : %d（占 %.2f%%）← 服务端反压生效，该轮未测到真实调度性能\n",
+				limit, float64(limit)/float64(sent)*100)
+		}
+		if ok > 0 && sched != ok {
+			fmt.Printf("注意          : 成功 %d 中有 %d 个未返回节点，不参与会话命中率统计\n",
+				ok, ok-sched)
+		}
+		if sched > 0 {
+			fmt.Printf("会话命中率    : %.2f%% （Reused=true %d / 调度成功 %d）\n",
+				float64(reused)/float64(sched)*100, reused, sched)
+		} else {
+			fmt.Println("会话命中率    : N/A（无调度成功响应）")
+		}
 	}
 	fmt.Printf("采样样本数    : %d\n", latAll.count())
 
@@ -492,10 +584,20 @@ func printFinalReport(elapsed time.Duration, qps, concurrency int) {
 		fmt.Println("  (无)")
 	}
 	for _, c := range codes {
-		fmt.Printf("  code=%s : %d\n", c.Key, c.Count)
+		n, _ := strconv.ParseUint(c.Key, 10, 32)
+		fmt.Printf("  %-18s code=%-6s : %d\n", codeName(uint32(n)), c.Key, c.Count)
 	}
 
-	fmt.Println("\n---------- 错误分布 ----------")
+	fmt.Println("\n---------- 业务错误分布（响应码非成功）----------")
+	bizs := topN(&bizDist, 10)
+	if len(bizs) == 0 {
+		fmt.Println("  (无)")
+	}
+	for _, b := range bizs {
+		fmt.Printf("  %s : %d\n", b.Key, b.Count)
+	}
+
+	fmt.Println("\n---------- 传输层错误分布 ----------")
 	errs := topN(&errDist, 10)
 	if len(errs) == 0 {
 		fmt.Println("  (无)")
@@ -559,4 +661,86 @@ func sessionModeDesc(fixed, prefix string, pool int) string {
 		return fmt.Sprintf("pool（%d 个会话轮转/随机，前缀 %q）", pool, prefix)
 	}
 	return fmt.Sprintf("unique（每请求新会话，前缀 %q）", prefix)
+}
+
+// batchLimiter 分批令牌限速器。
+// 相比 time.Ticker 逐个发放，它每 tickInterval 发放一批令牌到带缓冲 channel：
+//   - 5 万 QPS 时 ticker 间隔仅 20µs，调度抖动会整批丢弃 tick 且不可补偿；
+//     分批后每 10ms 才发放一次，抖动窗口从 20µs 放宽到 10ms。
+//   - 缓冲 channel 吸收抖动：worker 短暂卡顿不会导致令牌丢失。
+type batchLimiter struct {
+	tokens chan struct{}
+	stop   chan struct{}
+	qps    int
+	closed sync.Once
+	done   chan struct{}
+}
+
+const (
+	// tickInterval 令牌发放周期。10ms 即每秒 100 次发放。
+	tickInterval = 10 * time.Millisecond
+	// tokenBufFactor 缓冲容量为每批令牌数的倍数，用于吸收调度抖动。
+	tokenBufFactor = 4
+)
+
+func newBatchLimiter(qps int) *batchLimiter {
+	if qps < 1 {
+		qps = 1
+	}
+	// 每批令牌数 = qps * tickInterval / 1s，至少 1 个
+	perTick := qps * int(tickInterval) / int(time.Second)
+	if perTick < 1 {
+		perTick = 1
+	}
+	buf := perTick * tokenBufFactor
+	if buf < 1024 {
+		buf = 1024
+	}
+	return &batchLimiter{
+		tokens: make(chan struct{}, buf),
+		stop:   make(chan struct{}),
+		qps:    qps,
+		done:   make(chan struct{}),
+	}
+}
+
+// run 按周期发放令牌，并记录因缓冲已满而丢弃的令牌数（用于达成率自检）。
+func (b *batchLimiter) run() {
+	defer close(b.done)
+	perTick := b.qps * int(tickInterval) / int(time.Second)
+	if perTick < 1 {
+		perTick = 1
+	}
+	t := time.NewTicker(tickInterval)
+	defer t.Stop()
+	var dropped int64
+	for {
+		select {
+		case <-b.stop:
+			if dropped > 0 {
+				fmt.Printf("\n[限速器] 累计丢弃令牌 %d 个（缓冲打满，说明目标 QPS 超过客户端发放能力）\n", dropped)
+			}
+			return
+		case <-t.C:
+			for i := 0; i < perTick; i++ {
+				select {
+				case b.tokens <- struct{}{}:
+				default:
+					dropped++
+				}
+			}
+		}
+	}
+}
+
+// close 停止发放并等待 goroutine 退出。
+func (b *batchLimiter) close() {
+	b.closed.Do(func() {
+		select {
+		case <-b.stop:
+		default:
+			close(b.stop)
+		}
+	})
+	<-b.done
 }

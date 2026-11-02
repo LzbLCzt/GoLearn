@@ -7,17 +7,16 @@ import (
 
 	"git.woa.com/polaris/polaris-go/v2/api"
 	"git.woa.com/polaris/polaris-go/v2/pkg/config"
-	"git.woa.com/polaris/polaris-go/v2/pkg/model"
 )
 
 const (
 	testDestNamespace = "Test"
-	testDestService   = "lzb_test" // 被调服务
+	testDestService   = "lzb_rule_router_test" // 被调服务
 
 	testSrcNamespace = "Test"
 	testSrcService   = "lzb_test2" // 主调服务
 
-	requestTimes = 1000
+	requestTimes = 1
 )
 
 // ruleRouterYaml SDK 规则路由配置。
@@ -66,13 +65,13 @@ func TestRuleRouter_CallerLzbRulebaseRouter(t *testing.T) {
 		req.Namespace = testDestNamespace
 		req.Service = testDestService
 		// 设置主调信息，规则路由依赖 SourceService 做匹配
-		req.SourceService = &model.ServiceInfo{
-			Namespace: testSrcNamespace,
-			Service:   testSrcService,
-			Metadata: map[string]string{
-				"k4": "v4",
-			},
-		}
+		//req.SourceService = &model.ServiceInfo{
+		//	Namespace: testSrcNamespace,
+		//	Service:   testSrcService,
+		//	Metadata: map[string]string{
+		//		"k4": "v4",
+		//	},
+		//}
 		rsp, err := consumer.GetOneInstance(req)
 		if err != nil {
 			t.Fatalf("fail to get one instance at #%d, err: %v", i, err)

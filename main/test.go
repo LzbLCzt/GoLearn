@@ -3,9 +3,10 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"git.code.oa.com/trpc-go/trpc-go/errs"
+	"math"
 	"runtime"
 	"strconv"
+	"time"
 )
 
 type Person interface {
@@ -17,15 +18,11 @@ type Men struct {
 }
 
 func main() {
-	var p Person
-	m := Men{name: "a", age: 1}
-	p = m
-	fmt.Println(p)
-	if e, ok := p.(*errs.Error); ok {
-		fmt.Println(e)
-	}
-	str := fmt.Sprintf("aa%saa", "z")
-	fmt.Println(str)
+	a := time.Now()
+	time.Sleep(3 * time.Second)
+	b := time.Now()
+	diff := math.Ceil(b.Sub(a).Seconds())
+	fmt.Println(diff)
 }
 
 func GetGoroutineID() int {

@@ -1,0 +1,61 @@
+# 启动引导配置
+bootstrap:
+  # 全局日志
+  logger:
+    RotateOutputPath: log/polaris-sidecar.log
+    RotationMaxSize: 100
+    RotationMaxAge: 30
+    RotationMaxBackups: 100
+    level: info
+  # 可使用的核数，默认1
+  cpuNum: 1
+# dnsServer配置
+dnsServer:
+  enableDNS: false    
+  port : 53
+  ttl: 3
+  sdkConfig: "./conf/polaris.yaml"
+# grpcServer配置
+grpcServer:
+  enable: true
+  ip: "0.0.0.0"
+  port: 8092
+# l5Server配置
+l5Server:
+  enable: false
+  ip: "0.0.0.0"
+  ports:
+    - 8893
+  timeout: 3s
+# httpServer配置
+httpServer:
+  enable: true
+  ip: "0.0.0.0"
+  port: 8094
+  enablePprof: true
+# 缓存配置
+cache:
+  cacheSize: 1000
+  freshTime: 2s
+  expireTime: 24h
+# sdk配置
+sdkClient:
+  sdkNum: 1
+  sdkConfig: "./conf/polaris.yaml"
+  logLevel: 2 # 0: TraceLog; 1: DebugLog; 2: InfoLog; 其他级别请看polaris-go/api/log.go
+# 插件实现
+plugin:
+  persist:
+    name: local
+    options:
+      # 支持$HOME目录
+      dir: $HOME/polaris/sidecar/backup
+      # 写磁盘失败的重试次数
+      maxRetryTimes: 3
+      # 写磁盘失败的重试间隔
+      retryInterval: 1s
+  statis:
+    name: local
+    options:
+      interval: 60s # 统计间隔
+      outputPath: ./statis

@@ -8,6 +8,29 @@ import (
 	"git.woa.com/polaris/polaris-go/v2/pkg/model"
 )
 
+func TestGetAllInstancs(t *testing.T) {
+	consumer, err := api.NewConsumerAPI()
+	if err != nil {
+		t.Errorf("fail to init polaris, err is %v", err)
+		return
+	}
+
+	defer consumer.Destroy()
+
+	resp, err := consumer.GetAllInstances(&api.GetAllInstancesRequest{
+		model.GetAllInstancesRequest{
+			Namespace: "Test",
+			Service:   "lzb_test",
+		},
+	})
+	if err != nil {
+		t.Errorf("fail to get all instances, err is %v", err)
+		return
+	}
+
+	t.Logf("resp: %v", resp)
+}
+
 func TestRuleRouteSdk(t *testing.T) {
 	consumer, err := api.NewConsumerAPI()
 	if err != nil {

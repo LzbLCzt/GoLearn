@@ -17,6 +17,7 @@ import (
 	"git.woa.com/polaris/polaris-server-api/api/schedule"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 )
 
 func main() {
@@ -28,8 +29,9 @@ func main() {
 		dialTimeout time.Duration
 		callTimeout time.Duration
 	)
-	flag.StringVar(&serverAddr, "addr", "9.134.117.127:8085", "global-scheduler gRPC 服务地址")
+	//flag.StringVar(&serverAddr, "addr", "9.134.117.127:8085", "global-scheduler gRPC 服务地址")
 	//flag.StringVar(&serverAddr, "addr", "9.141.112.151:8082", "global-scheduler gRPC 服务地址")
+	flag.StringVar(&serverAddr, "addr", "9.141.120.59:8081", "global-scheduler gRPC 服务地址")
 	flag.StringVar(&namespace, "namespace", "", "北极星命名空间（必填）")
 	flag.StringVar(&service, "service", "", "北极星服务名（必填）")
 	flag.StringVar(&revision, "revision", "", "客户端缓存的服务 revision（可选）")
@@ -67,6 +69,7 @@ func main() {
 
 	// 发起调用
 	callCtx, callCancel := context.WithTimeout(context.Background(), callTimeout)
+	callCtx = metadata.AppendToOutgoingContext(callCtx, "request-id", "1253")
 	defer callCancel()
 
 	resp, err := client.QueryServiceLoad(callCtx, req)

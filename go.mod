@@ -4,20 +4,19 @@ go 1.24.0
 
 require (
 	git.code.oa.com/polaris/polaris-go v0.12.12
-	git.code.oa.com/rainbow/golang-sdk v0.5.5
+	git.code.oa.com/rainbow/golang-sdk v0.7.2
 	git.code.oa.com/rainbow/proto v1.94.0
 	git.code.oa.com/trpc-go/trpc-go v0.8.1
 	git.woa.com/polaris/polaris-go/v2 v2.7.0
-	git.woa.com/polaris/polaris-server-api v1.0.32-0.20260911023521-5a572e2db5f7
+	git.woa.com/polaris/polaris-server-api v1.0.33
 	git.woa.com/polaris/polaris-server-api/api/monitor v1.0.9
 	git.woa.com/polaris/polaris-server-api/api/v1/grpc v1.0.3-0.20230209033019-2c5536d01209
 	git.woa.com/polaris/polaris-server-api/api/v1/model v1.3.1
 	git.woa.com/polaris/polaris-server-api/api/v1/trpc v1.0.1
-	github.com/codegangsta/inject v0.0.0-20150114235600-33e0aa1cb7c0
+	github.com/bluele/gcache v0.0.2
 	github.com/emicklei/go-restful v2.16.0+incompatible
 	github.com/go-redis/redis/v8 v8.11.5
 	github.com/go-sql-driver/mysql v1.9.3
-	github.com/golang/glog v0.0.0-20160126235308-23def4e6c14b
 	github.com/golang/protobuf v1.5.2
 	github.com/google/uuid v1.2.0
 	github.com/gorilla/mux v1.8.1
@@ -25,7 +24,6 @@ require (
 	github.com/panjf2000/ants/v2 v2.4.6
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.9.0
-	go.uber.org/mock v0.6.0
 	go.uber.org/zap v1.21.0
 	golang.org/x/sync v0.16.0
 	golang.org/x/time v0.14.0

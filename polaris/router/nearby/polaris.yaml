@@ -1,0 +1,15 @@
+consumer:
+  serviceRouter:
+    plugin:
+      nearbyBasedRouter:
+        # 默认就近级别：不配置默认为zone（城市就近），campus表示园区就近，region表示地域就近
+        matchLevel: campus
+
+global:
+  api:
+    location:
+      region: 华南
+      zone: 深圳
+      campus: 深圳三区
+      # 设置客户端是否定时更新自身地域信息，默认为true，手动设置后建议关闭
+      enableUpdate: false

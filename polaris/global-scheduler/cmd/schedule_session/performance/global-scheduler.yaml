@@ -1,0 +1,112 @@
+bootstrap:
+  logger:
+    RotateOutputPath: log/polaris-global-scheduler.log
+    RotationMaxSize: 500
+    RotationMaxAge: 5
+    RotationMaxBackups: 100
+    AsyncWritingDisk: true
+    level: debug
+  requestLogger:
+    RotateOutputPath: log/polaris-global-scheduler-request.log
+    RotationMaxSize: 500
+    RotationMaxAge: 5
+    RotationMaxBackups: 50
+    AsyncWritingDisk: true
+    level: "info"
+  localAddress: ""
+  meta:
+    metaRegisterType: 0 # 0表示old_meta, 1表示new_meta, 2表示double_register
+    metaDiscoverType: 0 # 0表示old_meta，1表示new_meta
+    oldMeta:
+      system:
+        buryingPoints: ["11.140.166.3:8081"]
+        discover: "polaris.discover.old"
+        healthCheck: "polaris.healthcheck"
+    newMeta:
+      system:
+        buryingPoints: ["9.141.84.224:8081"]
+        discover: "polaris.discover.meta"
+        healthCheck: "polaris.healthcheck.meta"
+    services:
+      - serviceKey:
+          namespace: Test
+          service: polaris.global.scheduler.test
+          serviceToken: "d068fac07b584ce98f6e20f77375584a"
+        instances:
+          - isolate: false
+            weight: 100
+            healthy: true
+            #ttl: 5  # 心跳 TTL（秒），注册时开启健康检查，心跳间隔 TTL/2
+  monitor:
+    monitorType: zhiyan
+    zhiyanMonitor:
+      appMark: 361_192176_polaris-global-schedule
+
+apiservers_v2:
+  - name: grpcserver_v2
+    listener:
+      network: tcp
+      protocol: grpc
+      readBufSize: 512
+      listen:
+        ip: 0.0.0.0
+        port: 8085
+      connLimit:
+        openConnLimit: true
+        maxConnPerHost: 64
+        maxConnLimit: 20480
+        readTimeout: 300s
+        purgeCounterInterval: 1h
+        purgeCounterExpire: 300s
+
+schedulerConfig:
+  store:
+    redis:
+      addr: "9.146.203.38:6379"
+      password: "@d@5y2@@polarisM@42021"
+      poolSize: 50
+      maxRetries: -1 # redis失败后重试次数,-1表示不重试
+      metaRetries: 3
+      dialTimeout: 1
+    sessionRedis:
+      addr: "9.146.203.38:6379"
+      password: "@d@5y2@@polarisM@42021"
+      poolSize: 50
+      maxRetries: -1
+      metaRetries: 3
+      dialTimeout: 1
+    sessionLocalCacheCap: 25000
+  reportRateLimit:
+    maxPerSecond: 1
+    burstIn5s: 10
+    maxBurstMultiplier: 5
+  queryCache:
+    ttlMs: 1000
+  backPressure:
+    qpsThreshold: 250000
+    maxFanoutCount: 4
+    serviceIdleExpireSec: 10
+  consumerConfig: |
+    global:
+      serverConnector:
+        addresses:
+          - 9.141.64.64:8081
+  loadCache:
+    ttlMs: 1000
+    idleTTLMs: 120000 # 120s
+  dynConfig:
+    discoverAddr: "30.163.16.103:8081" 
+    refreshIntervalMs: 30000  # 动态权重配置刷新间隔（毫秒），默认 30s
+    idleTTLMs: 300000         # 超过此时间未访问则淘汰缓存（毫秒），默认 5min
+    messageTimeoutMs: 1000    # 消息超时时间（毫秒），默认 1s   
+  monitor:
+    scheduleMetricGroup: "default"  # Schedule 调用量上报的 zhiyan 指标组名，为空则不上报
+    loadMetricGroup: "load_info"  # 节点负载、实例指标上报的 zhiyan 指标组名，为空则不上报
+
+plugin:
+  statis:
+    name: local
+    options:
+      interval: 60
+      output-path: statis
+
