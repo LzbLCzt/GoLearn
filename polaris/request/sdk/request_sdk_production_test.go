@@ -25,11 +25,11 @@ func TestRequestSdkProduction(t *testing.T) {
 	time.Sleep(3 * time.Second)
 	req := &api.GetOneInstanceRequest{
 		model.GetOneInstanceRequest{
-			Service:   "customer-service-v2-advertiser-db-prod",
-			Namespace: "Production",
+			Service:   "lzb_recovery_test",
+			Namespace: "Test",
 		},
 	}
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 100000; i++ {
 		instance, err := ConsumerOld.GetOneInstance(req)
 		ins := instance.GetInstances()[0]
 		if err != nil {

@@ -50,6 +50,7 @@ func main() {
 		namespace     string
 		service       string
 		concurrency   int
+		poolSize      int
 		sessionNumber int
 		duration      time.Duration
 		dialTimeout   time.Duration
@@ -59,6 +60,7 @@ func main() {
 	flag.StringVar(&namespace, "namespace", "", "北极星命名空间（必填）")
 	flag.StringVar(&service, "service", "", "北极星服务名（必填）")
 	flag.IntVar(&concurrency, "concurrency", 50, "并发度（worker 数）")
+	flag.IntVar(&poolSize, "pool-size", 1, "gRPC 连接池大小（预建连接数）")
 	flag.IntVar(&sessionNumber, "session-number", 0, "会话数量（随机 session_id 范围）")
 	flag.DurationVar(&duration, "duration", 30*time.Second, "压测持续时间（0 表示无限）")
 	flag.DurationVar(&dialTimeout, "dial-timeout", 5*time.Second, "gRPC 拨号超时")
@@ -72,24 +74,37 @@ func main() {
 	if concurrency <= 0 {
 		log.Fatalf("concurrency 必须为正整数，当前=%d", concurrency)
 	}
-
-	// 建立单条 gRPC 长连接，所有 worker 共享（HTTP/2 多路复用）
-	dialCtx, dialCancel := context.WithTimeout(context.Background(), dialTimeout)
-	defer dialCancel()
-
-	conn, err := grpc.DialContext(dialCtx, serverAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
-	)
-	if err != nil {
-		log.Fatalf("连接服务器 %s 失败: %v", serverAddr, err)
+	if poolSize <= 0 {
+		log.Fatalf("pool-size 必须为正整数，当前=%d", poolSize)
 	}
-	defer conn.Close()
 
-	client := schedule.NewScheduleServiceClient(conn)
+	// 预建 poolSize 条 gRPC 连接，每次请求随机选一条使用
+	conns := make([]*grpc.ClientConn, 0, poolSize)
+	clients := make([]schedule.ScheduleServiceClient, 0, poolSize)
+	for i := 0; i < poolSize; i++ {
+		dialCtx, dialCancel := context.WithTimeout(context.Background(), dialTimeout)
+		conn, err := grpc.DialContext(dialCtx, serverAddr,
+			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithBlock(),
+		)
+		dialCancel()
+		if err != nil {
+			for _, c := range conns {
+				_ = c.Close()
+			}
+			log.Fatalf("连接服务器 %s 失败（第 %d 条）: %v", serverAddr, i+1, err)
+		}
+		conns = append(conns, conn)
+		clients = append(clients, schedule.NewScheduleServiceClient(conn))
+	}
+	defer func() {
+		for _, c := range conns {
+			_ = c.Close()
+		}
+	}()
 
-	fmt.Printf("已连接 %s, 目标: %s/%s, concurrency=%d, sessionNumber=%d, duration=%v\n",
-		serverAddr, namespace, service, concurrency, sessionNumber, duration)
+	fmt.Printf("已连接 %s, 目标: %s/%s, concurrency=%d, poolSize=%d, sessionNumber=%d, duration=%v\n",
+		serverAddr, namespace, service, concurrency, poolSize, sessionNumber, duration)
 	fmt.Println(strings.Repeat("=", 80))
 
 	// 全局统计 & 停止信号
@@ -113,9 +128,10 @@ func main() {
 	var wg sync.WaitGroup
 	wg.Add(concurrency)
 	for i := 0; i < concurrency; i++ {
+		idx := i
 		go func() {
 			defer wg.Done()
-			runWorker(stopCh, client, namespace, service, callTimeout, sessionNumber, st)
+			runWorker(stopCh, clients, idx, namespace, service, callTimeout, sessionNumber, st)
 		}()
 	}
 
@@ -151,10 +167,13 @@ func main() {
 }
 
 // runWorker 单个 worker 的发送循环：不限速，调用返回立即发下一次
-func runWorker(stopCh chan struct{}, client schedule.ScheduleServiceClient,
+// workerIdx 用于按取模方式从连接池选一条固定的 client，保证每条连接负载均匀
+func runWorker(stopCh chan struct{}, clients []schedule.ScheduleServiceClient, workerIdx int,
 	namespace, service string, callTimeout time.Duration, sessionNumber int, st *stats) {
 	// 每个 worker 使用独立随机源，避免全局锁竞争
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	// 按 workerIdx 取模绑定一条连接的 client
+	client := clients[workerIdx%len(clients)]
 	for {
 		select {
 		case <-stopCh:

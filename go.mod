@@ -7,12 +7,15 @@ require (
 	git.code.oa.com/rainbow/golang-sdk v0.7.2
 	git.code.oa.com/rainbow/proto v1.94.0
 	git.code.oa.com/trpc-go/trpc-go v0.8.1
-	git.woa.com/polaris/polaris-go/v2 v2.7.0
-	git.woa.com/polaris/polaris-server-api v1.0.33
+	git.woa.com/polaris/polaris-go/v2 v2.8.0-beta.1
+	git.woa.com/polaris/polaris-schedule-go v0.1.0-beta.0
+	git.woa.com/polaris/polaris-server-api v1.0.35
 	git.woa.com/polaris/polaris-server-api/api/monitor v1.0.9
 	git.woa.com/polaris/polaris-server-api/api/v1/grpc v1.0.3-0.20230209033019-2c5536d01209
-	git.woa.com/polaris/polaris-server-api/api/v1/model v1.3.1
+	git.woa.com/polaris/polaris-server-api/api/v1/model v1.3.2
 	git.woa.com/polaris/polaris-server-api/api/v1/trpc v1.0.1
+	git.woa.com/polaris/polaris-server-api/api/v2/grpc v1.0.0
+	git.woa.com/polaris/polaris-server-api/api/v2/model v1.1.0
 	github.com/bluele/gcache v0.0.2
 	github.com/emicklei/go-restful v2.16.0+incompatible
 	github.com/go-redis/redis/v8 v8.11.5
@@ -28,7 +31,7 @@ require (
 	golang.org/x/sync v0.16.0
 	golang.org/x/time v0.14.0
 	google.golang.org/grpc v1.46.0
-	google.golang.org/protobuf v1.28.0
+	google.golang.org/protobuf v1.33.0
 	gopkg.in/go-playground/assert.v1 v1.2.1
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v2 v2.4.0
@@ -42,8 +45,7 @@ require (
 	filippo.io/edwards25519 v1.1.0 // indirect
 	git.woa.com/jce/jce v1.2.0 // indirect
 	git.woa.com/polaris/polaris-server-api/api/metric v1.0.0 // indirect
-	git.woa.com/polaris/polaris-server-api/api/v2/grpc v1.0.0 // indirect
-	git.woa.com/polaris/polaris-server-api/api/v2/model v1.1.0 // indirect
+	git.woa.com/polaris/polaris-server-api/code v0.1.2 // indirect
 	git.woa.com/trpc-go/go_reuseport v1.7.0 // indirect
 	github.com/BurntSushi/toml v0.3.1 // indirect
 	github.com/andybalholm/brotli v1.0.4 // indirect

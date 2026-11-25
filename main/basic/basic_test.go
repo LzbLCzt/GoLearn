@@ -1,38 +1,26 @@
 package basic
 
 import (
-	"fmt"
 	"testing"
 )
 
+type instanceItem struct {
+	ip   string
+	port int
+}
+
 func TestBasic(t *testing.T) {
-	h := &Human{Name: "zhang"}
-	Call(h)
+	m := make(map[*instanceItem]float64, 2)
 
-	d := &Dog{Name: "wang"}
-	Call(d)
-}
+	i := &instanceItem{
+		ip:   "127.0.0.1",
+		port: 8080,
+	}
 
-type Animal interface {
-	Eat()
-}
-
-type Human struct {
-	Name string
-}
-
-type Dog struct {
-	Name string
-}
-
-func (h *Human) Eat() {
-	fmt.Printf("%s eating", h.Name)
-}
-
-func (h *Dog) Eat() {
-	fmt.Printf("%s eating", h.Name)
-}
-
-func Call(p Animal) {
-	p.Eat()
+	_, ok := m[i]
+	if !ok {
+		t.Logf("not found")
+	} else {
+		t.Logf("found")
+	}
 }

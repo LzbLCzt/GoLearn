@@ -58,8 +58,8 @@ func TestSdkRequest_GetOneInstanceV2(t *testing.T) {
 		return
 	}
 	req := api.GetOneInstanceRequest{}
-	req.Service = "lzb_test"
-	req.Namespace = "Test"
+	req.Service = "polaris.global.scheduler"
+	req.Namespace = "Polaris"
 	//req.LbPolicy = config.DefaultLoadBalancerMaglev
 	//req.HashKey = []byte("aaa")
 	rsp, err := Consumer.GetOneInstance(&req)
@@ -81,7 +81,7 @@ func TestSdkRequest_GetAllInstanceV2(t *testing.T) {
 		return
 	}
 	req := api.GetAllInstancesRequest{}
-	req.Service = "lzb_llm_test3"
+	req.Service = "lzb_test"
 	req.Namespace = "Test"
 	for i := 0; i < 1; i++ {
 		rsp, err := Consumer.GetAllInstances(&req)
@@ -90,7 +90,7 @@ func TestSdkRequest_GetAllInstanceV2(t *testing.T) {
 			t.Errorf("fail to get instance, err is %v", err)
 			return
 		}
-		log.Infof("success to get all instances, instances revision is %v", rsp.GetInstances())
+		log.Infof("success to get all instances, instances revision is %v", rsp.GetRevision())
 		time.Sleep(1 * time.Second)
 	}
 }
