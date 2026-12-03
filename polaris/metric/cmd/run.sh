@@ -10,9 +10,9 @@ go run ./polaris/metric/cmd \
     -service=lzb_ratelimit_test \
     -labels="appid:aaa|method:m1" \
     -quota-mode=WHOLE \
-    -total="duration=1,maxAmount=100" \
-    -client-id="94AC4E7B-2BE9-4248-9E18-D43A0E615854" \
-    -count=5 \
+    -total="duration=1,maxAmount=1" \
+    -client-id="9AC4E7B-2BE9-4248-9E18-D43A0E61585" \
+    -count=1 \
     2>&1 | tee "${LOG_FILE}"
 
 echo ""

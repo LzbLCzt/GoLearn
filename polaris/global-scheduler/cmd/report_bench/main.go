@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math/rand"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,10 +23,11 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-// 固定上报的实例配置
+// 上报实例配置：host 固定，端口每次上报在 [portMin, portMax] 范围内随机
 const (
 	fixedHost = "1.1.1.1"
-	fixedPort = uint32(8080)
+	portMin   = uint32(9000)
+	portMax   = uint32(15000)
 	// successCode report 接口的成功返回码
 	successCode = uint32(200000)
 )
@@ -82,7 +84,7 @@ func main() {
 
 	fmt.Printf("已连接 %s, 目标: %s/%s, concurrency=%d, duration=%v\n",
 		serverAddr, namespace, service, concurrency, duration)
-	fmt.Printf("固定实例: %s:%d\n", fixedHost, fixedPort)
+	fmt.Printf("上报实例: %s, 随机端口范围: [%d, %d]\n", fixedHost, portMin, portMax)
 	fmt.Println(strings.Repeat("=", 80))
 
 	// 全局统计 & 停止信号
@@ -184,11 +186,11 @@ func doReport(client schedule.MetricsServiceClient,
 	}
 }
 
-// buildNode 构造固定 host/port 的上报实例，附带固定指标集
+// buildNode 构造上报实例，host 固定、端口每次随机，附带固定指标集
 func buildNode() *schedule.NodeMetrics {
 	return &schedule.NodeMetrics{
 		Host: fixedHost,
-		Port: fixedPort,
+		Port: randomPort(),
 		Metrics: map[string]string{
 			"kv_cache_usage_perc":  "0.32",
 			"num_requests_running": "70",
@@ -196,6 +198,11 @@ func buildNode() *schedule.NodeMetrics {
 		},
 		MetricTimeMs: time.Now().UnixMilli(),
 	}
+}
+
+// randomPort 在 [portMin, portMax] 闭区间内随机返回一个端口
+func randomPort() uint32 {
+	return portMin + uint32(rand.Intn(int(portMax-portMin+1)))
 }
 
 // printStats 每秒打印一次：实际总 QPS、成功 QPS、平均耗时

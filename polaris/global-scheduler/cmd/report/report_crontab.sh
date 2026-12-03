@@ -8,7 +8,7 @@ while true; do
   INSTANCE_ARGS=()
   for i in $(seq 1 2); do
       kv_cache_usage_perc=$(awk -v r=$RANDOM 'BEGIN{printf "%.2f", r/32767}')
-      port=$((RANDOM % 5000 + 9000))
+      port=$((RANDOM % 6000 + 9000))
       num_requests_running=$((RANDOM % 500))
       num_requests_waiting=$((RANDOM % 201))
       INSTANCE_ARGS+=(-instance="host=1.1.1.1,port=${port},kv_cache_usage_perc=${kv_cache_usage_perc},num_requests_running=${num_requests_running},num_requests_waiting=${num_requests_waiting}")

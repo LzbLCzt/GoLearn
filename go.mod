@@ -3,13 +3,14 @@ module GoLearn
 go 1.24.0
 
 require (
-	git.code.oa.com/polaris/polaris-go v0.12.12
+	git.code.oa.com/polaris/polaris-go v0.12.13
 	git.code.oa.com/rainbow/golang-sdk v0.7.2
 	git.code.oa.com/rainbow/proto v1.94.0
 	git.code.oa.com/trpc-go/trpc-go v0.8.1
 	git.woa.com/polaris/polaris-go/v2 v2.8.0-beta.1
 	git.woa.com/polaris/polaris-schedule-go v0.1.0-beta.0
 	git.woa.com/polaris/polaris-server-api v1.0.35
+	git.woa.com/polaris/polaris-server-api/api/metric v1.0.0
 	git.woa.com/polaris/polaris-server-api/api/monitor v1.0.9
 	git.woa.com/polaris/polaris-server-api/api/v1/grpc v1.0.3-0.20230209033019-2c5536d01209
 	git.woa.com/polaris/polaris-server-api/api/v1/model v1.3.2
@@ -44,7 +45,6 @@ require (
 require (
 	filippo.io/edwards25519 v1.1.0 // indirect
 	git.woa.com/jce/jce v1.2.0 // indirect
-	git.woa.com/polaris/polaris-server-api/api/metric v1.0.0 // indirect
 	git.woa.com/polaris/polaris-server-api/code v0.1.2 // indirect
 	git.woa.com/trpc-go/go_reuseport v1.7.0 // indirect
 	github.com/BurntSushi/toml v0.3.1 // indirect

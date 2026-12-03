@@ -47,8 +47,8 @@ func main() {
 	flag.StringVar(&labels, "labels", "", "限流自定义标签")
 	flag.StringVar(&clientID, "client-id", "", "客户端唯一标识，不填则自动生成")
 	flag.StringVar(&quotaMode, "quota-mode", "WHOLE", "配额阈值模式：WHOLE(整体阈值)/DIVIDE(单机均分阈值)")
-	flag.DurationVar(&dialTimeout, "dial-timeout", 5*time.Second, "gRPC 拨号超时")
-	flag.DurationVar(&callTimeout, "call-timeout", 5*time.Second, "整个 Service 流会话的超时时间（覆盖全部 count 次请求）")
+	flag.DurationVar(&dialTimeout, "dial-timeout", 3000*time.Second, "gRPC 拨号超时")
+	flag.DurationVar(&callTimeout, "call-timeout", 3000*time.Second, "整个 Service 流会话的超时时间（覆盖全部 count 次请求）")
 	flag.Var(&totals, "total",
 		"限流时间粒度配额，格式: duration=秒数,maxAmount=阈值，可重复传入，不传则使用默认值 duration=1,maxAmount=100")
 	flag.IntVar(&count, "count", 1, "请求次数，复用同一个请求体，在同一个 stream 上重复 Send/Recv")
@@ -81,7 +81,6 @@ func main() {
 		Totals:    totalParams,
 	}
 	req := BuildRateLimitInitRequest(initParam)
-
 	// 建立 gRPC 连接
 	dialCtx, dialCancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer dialCancel()
@@ -93,7 +92,6 @@ func main() {
 		log.Fatalf("连接服务器 %s 失败: %v", serverAddr, err)
 	}
 	defer conn.Close()
-
 	// 建立限流 Service 双向流，发送 init 请求并等待一次应答
 	client := rlimitV2.NewRateLimitGRPCV2Client(conn)
 	callCtx, callCancel := context.WithTimeout(context.Background(), callTimeout)
@@ -102,10 +100,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("创建 Service 流失败: %v", err)
 	}
-
 	//fmt.Println("========== init 请求 ==========")
 	//fmt.Printf("Server    : %s\n", serverAddr)
-	//fmt.Printf("ClientId  : %s\n", clientID)
+	fmt.Printf("ClientId  : %s\n", clientID)
 	//fmt.Printf("Namespace : %s\n", namespace)
 	//fmt.Printf("Service   : %s\n", service)
 	//fmt.Printf("Labels    : %s\n", labels)
@@ -134,6 +131,7 @@ func main() {
 				counter.GetMode(), counter.GetClientCount())
 		}
 		fmt.Println("================================")
+		time.Sleep(2 * time.Second)
 	}
 }
 

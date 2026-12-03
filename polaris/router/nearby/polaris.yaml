@@ -1,9 +1,9 @@
-consumer:
-  serviceRouter:
-    plugin:
-      nearbyBasedRouter:
+#consumer:
+#  serviceRouter:
+#    plugin:
+#      nearbyBasedRouter:
         # 默认就近级别：不配置默认为zone（城市就近），campus表示园区就近，region表示地域就近
-        matchLevel: campus
+#        matchLevel: campus
 
 global:
   api:
